@@ -10,9 +10,9 @@
 
 ## Configurar equipes e aprovar membros
 
-1. Abra [Cloud Firestore](https://console.firebase.google.com/project/bmconect-19ee8/firestore) no projeto `bmconect-19ee8`. O app usa o banco **(default)**, em modo **Firestore Native**. Na aba **Regras**, substitua o conteúdo pelas regras novas de **Firestore-regras-v3.txt**, entregues separadamente, e publique.
-2. No BrainConnect, o líder escolhe **Entrar com Google** e depois **Criar conta de líder**, digita o nome da equipe e clica em **Criar equipe**. No painel inicial, copia o **ID da equipe**.
-3. O integrante escolhe **Entrar com Google**, depois **Criar conta de membro**, informa o **ID da equipe** e clica em **Solicitar acesso**. O líder acompanha os pedidos no painel inicial, em **Solicitações de entrada**, e clica em **Aprovar** ou **Recusar**. Quando aprovado, o integrante entra automaticamente se estiver na tela de espera.
+1. Abra [Cloud Firestore](https://console.firebase.google.com/project/bmconect-19ee8/firestore) no projeto `bmconect-19ee8`. O app usa o banco **(default)**, em modo **Firestore Native**. Na aba **Regras**, substitua o conteúdo pelas regras novas de **Firestore-regras-v4.txt**, entregues separadamente, e publique.
+2. No BrainConnect, o líder escolhe **Criar conta de líder**, digita o nome da equipe, clica em **Escolher conta Google**, seleciona o e-mail e confirma em **Criar equipe**. No painel inicial, copia o **ID da equipe**.
+3. O integrante escolhe **Criar conta de membro**, informa o **ID da equipe**, seleciona a conta na janela do Google e clica em **Solicitar acesso**. O líder acompanha os pedidos no painel inicial, em **Solicitações de entrada**, e clica em **Aprovar** ou **Recusar**. Quando aprovado, o integrante entra automaticamente se estiver na tela de espera.
 4. Se a pessoa já usa o Google nesse navegador, pode selecionar **Entrar com Google**. O BrainConnect consulta a inscrição da conta e abre o painel, o cadastro ou a tela de solicitação conforme o status.
 
 O painel do líder pode liberar membros da própria equipe. Cada conta Google fica vinculada a uma equipe por vez. Em **Membros → Contas da equipe → Permissões**, o líder pode desmarcar qualquer aba para um membro aprovado, inclusive **Marketing** ou **Financeiro**. O acesso some da navegação, e as regras bloqueiam os dados da aba. O **Início** fica disponível para todos. O feed de atividades fica reservado ao líder, pois pode citar dados de outras abas. Cada pessoa acessa suas próprias conversas.
@@ -29,12 +29,22 @@ O campo usa os cadastros que já estavam na raiz do Firestore. Convém configur�
 
 ## Dock e tema
 
-No computador, as abas seguem o padrão horizontal do BMCoder. O botão de recolher alterna entre ícones e nomes. O botão de busca abre os módulos pelo nome. No celular, toque em **Mais** para ver a lista completa. Para alterar a aparência e a cor, use **Personalizar tema** no menu, ou **Conta → Personalizar tema** no celular. **Restaurar padrão** volta ao claro com destaque azul. A preferência fica no navegador usado.
+A dock fica na esquerda. Ela abre com ícones e nomes no computador e começa recolhida no celular. O botão no topo alterna entre as duas formas. Use **Buscar no menu** ou Ctrl+K para localizar módulos. Em **Personalizar tema**, altere o modo e a cor de destaque ou use **Restaurar padrão**.
+
+## Acesso temporário para visitantes
+
+1. No Firebase, abra **Authentication → Método de login** e habilite **E-mail/senha** junto com o Google. O app usa esse provedor para autenticar o ID e a senha que você gera. O visitante digita o ID e a senha na tela **Entrar como visitante**.
+2. Entre como líder e abra **Visitantes**. Digite o nome, informe o prazo em dias e horas, selecione as abas e clique em **Gerar ID e senha**. Copie a senha na confirmação e entregue as credenciais ao visitante por um canal privado.
+3. O prazo começa na emissão, vai de 1 hora a 30 dias e é aplicado pelas regras do Firestore. Para encerrar antes do prazo, abra **Visitantes → Acessos criados → Revogar acesso**.
+
+Visitantes têm acesso de leitura às abas escolhidas. Anexos privados do Storage, criação, edição, exclusão, BrainIA e a administração da equipe ficam reservados às contas da equipe. A expiração encerra o acesso no BrainConnect. A identidade técnica associada ao ID pode continuar listada no Firebase Authentication.
+
+[Configurar E-mail/senha no Firebase](https://firebase.google.com/docs/auth/web/password-auth)
 
 ## Ativar fotos, vídeos e documentos no Storage
 
 1. Abra [Storage](https://console.firebase.google.com/project/bmconect-19ee8/storage) e ative o bucket padrão `bmconect-19ee8.firebasestorage.app`, caso ainda esteja desativado. A criação e o uso do bucket podem exigir o plano Blaze.
-2. Na aba **Regras** do **Storage**, cole a nova versão de **Storage-regras-v3.txt**, entregue separadamente, e publique. Se o Console pedir autorização para o Storage consultar o Firestore, conceda a permissão.
+2. Na aba **Regras** do **Storage**, cole a nova versão de **Storage-regras-v4.txt**, entregue separadamente, e publique. Se o Console pedir autorização para o Storage consultar o Firestore, conceda a permissão.
 3. Para que o navegador possa baixar os arquivos privados, abra o bucket no **Google Cloud Console → Configuração → Compartilhamento de recursos entre origens (CORS)**. Adicione a origem do site, por exemplo `https://seu-usuario.github.io`, sem o caminho do repositório, método `GET`, cabeçalhos `Authorization`, `Content-Type`, `Range`, `X-Firebase-Storage-Version` e `X-Firebase-AppCheck`, e duração de 3600 segundos. Também é possível editar a origem em `cors-storage.json` e aplicar o arquivo pelo Google Cloud Shell:
 
    ```sh
