@@ -1,0 +1,11 @@
+[
+  {
+    "origin": ["https://seu-usuario.github.io"],
+    "method": ["GET"],
+    "responseHeader": [
+      "Authorization", "Content-Type", "Range",
+      "X-Firebase-Storage-Version", "X-Firebase-AppCheck"
+    ],
+    "maxAgeSeconds": 3600
+  }
+]

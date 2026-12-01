@@ -1,0 +1,4 @@
+window.brainiaConfig = {
+  model: "",
+  appCheckSiteKey: "",
+};
