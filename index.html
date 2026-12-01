@@ -9,9 +9,21 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <script>
+    try {
+      const saved = JSON.parse(localStorage.getItem("brainconnect.theme.v2") || "null");
+      if (saved && ["light", "dark", "system"].includes(saved.appearance) &&
+          ["blue", "teal", "purple", "rose", "amber"].includes(saved.accent)) {
+        document.documentElement.dataset.accent = saved.accent;
+        document.documentElement.classList.toggle("dark", saved.appearance === "dark" ||
+          (saved.appearance === "system" && matchMedia("(prefers-color-scheme: dark)").matches));
+      }
+    } catch {}
+  </script>
   <script src="./brainia-config.js"></script>
-  <script type="module" crossorigin src="./index-88Ne1sov.js"></script>
-  <link rel="stylesheet" crossorigin href="./index-_rfjksZg.css">
+  <script type="module" crossorigin src="./index-C4fPQLFH.js"></script>
+  <link rel="stylesheet" crossorigin href="./index-Bg1nOsw1.css">
 </head>
 <body><div id="root"></div></body>
 </html>
+

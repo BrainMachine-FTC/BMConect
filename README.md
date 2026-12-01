@@ -8,21 +8,33 @@
 
 [Documentação do GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) · [Login com Google no Firebase](https://firebase.google.com/docs/auth/web/google-signin)
 
-## Ativar o banco e autorizar a equipe
+## Configurar equipes e aprovar membros
 
-O site aponta para o projeto Firebase `bmconect-19ee8`.
+1. Abra [Cloud Firestore](https://console.firebase.google.com/project/bmconect-19ee8/firestore) no projeto `bmconect-19ee8`. O app usa o banco **(default)**, em modo **Firestore Native**. Na aba **Regras**, substitua o conteúdo pelas regras novas de **Firestore-regras-v2.txt**, entregues separadamente, e publique.
+2. No BrainConnect, o líder escolhe **Criar conta de líder**, entra com Google, digita o nome da equipe e clica em **Criar equipe**. No painel inicial, copia o **ID da equipe**.
+3. O integrante escolhe **Criar conta de membro**, entra com Google, informa o **ID da equipe** e clica em **Solicitar acesso**. O líder acompanha os pedidos no painel inicial, em **Solicitações de entrada**, e clica em **Aprovar** ou **Recusar**. Quando aprovado, o integrante entra automaticamente se estiver na tela de espera.
+4. Se a pessoa já usa o Google nesse navegador, pode selecionar **Continuar com Google**. O BrainConnect consulta a inscrição da conta e abre o painel, o cadastro ou a tela de solicitação conforme o status.
 
-1. Abra [Cloud Firestore](https://console.firebase.google.com/project/bmconect-19ee8/firestore). Se precisar criá-lo, use o banco **(default)**, em modo **Firestore Native** com acesso pelas regras. Na aba **Regras**, cole o conteúdo de **Firestore-regras.txt**, entregue separadamente, e publique.
-2. Abra o site e entre com sua conta Google. Na tela de liberação, copie o **UID**. No console, também é possível encontrá-lo em **Authentication → Users**.
-3. Em **Firestore Database → Dados**, crie a coleção `team_access`. Crie um documento cujo ID seja o UID copiado e inclua um campo **active**, do tipo **boolean**, com valor **true**.
-4. Volte ao site e clique em **Verificar novamente**. Para autorizar outra pessoa, repita a etapa do documento com o UID dela. Para revogar o acesso, altere **active** para **false**.
+O painel do líder pode liberar membros da própria equipe. Cada conta Google fica vinculada a uma equipe por vez. Os cadastros compartilhados, inclusive as finanças, ficam disponíveis aos membros aprovados daquela equipe. Cada pessoa acessa suas próprias conversas.
 
-Cada integrante autorizado pode consultar e editar os cadastros compartilhados, inclusive as finanças. Cada pessoa acessa só as próprias conversas. Faça uma verificação com uma conta autorizada e uma sem autorização antes de compartilhar o endereço.
+### Cadastros já feitos no Firebase na versão anterior
+
+Se já havia dados no Firebase antes da versão com equipes, o administrador do projeto pode vinculá-los a uma única equipe existente:
+
+1. Crie no site a equipe que vai receber esses dados e copie o ID, antes de começar a cadastrar nela novos registros.
+2. Em **Firestore → Dados → teams**, abra o documento cujo ID é o ID da equipe. Adicione o campo **legacy**, tipo **boolean**, com valor **true** somente nessa equipe. Depois, recarregue o site.
+3. Compartilhe o ID com os usuários anteriores e aprove seus pedidos pelo painel. Os arquivos anteriores ficam acessíveis para essa equipe após publicar as novas regras do Storage.
+
+O campo usa os cadastros que já estavam na raiz do Firestore. Convém configurá-lo antes de incluir novos cadastros, porque o painel passa a usar a área anterior. Solicitações antigas de `team_access` não concedem acesso à nova versão.
+
+## Dock e tema
+
+A dock do computador pode ser expandida e recolhida. O botão de busca abre os módulos pelo nome. No celular, toque em **Mais** para ver a lista completa. Para alterar a aparência e a cor, use **Personalizar tema** na dock, ou **Conta → Personalizar tema** no celular. **Restaurar padrão** volta ao claro com destaque azul. A preferência fica no navegador usado.
 
 ## Ativar fotos, vídeos e documentos no Storage
 
 1. Abra [Storage](https://console.firebase.google.com/project/bmconect-19ee8/storage) e ative o bucket padrão `bmconect-19ee8.firebasestorage.app`, caso ainda esteja desativado. A criação e o uso do bucket podem exigir o plano Blaze.
-2. Na aba **Regras** do **Storage**, cole **Storage-regras.txt**, entregue separadamente, e publique. Se o Console pedir autorização para o Storage consultar o Firestore, conceda a permissão.
+2. Na aba **Regras** do **Storage**, cole a nova versão de **Storage-regras-v2.txt**, entregue separadamente, e publique. Se o Console pedir autorização para o Storage consultar o Firestore, conceda a permissão.
 3. Para que o navegador possa baixar os arquivos privados, abra o bucket no **Google Cloud Console → Configuração → Compartilhamento de recursos entre origens (CORS)**. Adicione a origem do site, por exemplo `https://seu-usuario.github.io`, sem o caminho do repositório, método `GET`, cabeçalhos `Authorization`, `Content-Type`, `Range`, `X-Firebase-Storage-Version` e `X-Firebase-AppCheck`, e duração de 3600 segundos. Também é possível editar a origem em `cors-storage.json` e aplicar o arquivo pelo Google Cloud Shell:
 
    ```sh
@@ -48,3 +60,4 @@ Para consultar um recorte do banco, marque a opção de enviar uma amostra dos d
 ## Registros do Lovable
 
 A exportação fornecida contém o código e os esquemas SQL. Para levar registros anteriores, exporte as tabelas do Supabase/Lovable e os objetos do bucket antigo. A transferência deve preservar os IDs dos registros referenciados (por exemplo, prêmios ligados a membros), reescrever as referências dos anexos para o Storage do Firebase e vincular conversas antigas aos novos UIDs.
+
