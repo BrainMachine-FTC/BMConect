@@ -27,6 +27,12 @@ Se já havia dados no Firebase antes da versão com equipes, o administrador do 
 
 O campo usa os cadastros que já estavam na raiz do Firestore. Convém configurá-lo antes de incluir novos cadastros, porque o painel passa a usar a área anterior. Solicitações antigas de `team_access` não concedem acesso à nova versão.
 
+## Treinamento de precisão · Brain TLX
+
+Em **Treinamentos → Abrir treinamento de precisão**, registre a avaliação do piloto após executar a mesma tarefa com diferentes configurações de controle. A ferramenta mantém os 12 critérios do Brain TLX fornecido e calcula as médias de carga de trabalho e de controle.
+
+Em **Comparar**, selecione duas condições salvas ou carregue dois CSVs compatíveis com o Brain TLX. As avaliações ficam no navegador para a conta e equipe que as registraram. Use **Baixar CSV** para guardar ou compartilhar os resultados.
+
 ## Ponto de entrada e saída
 
 Abra **Ponto** e clique em **Bater entrada** ao começar. Ao terminar, clique em **Bater saída**. O horário fica registrado pelo Firebase. Cada conta da equipe consegue abrir apenas um período por vez.
