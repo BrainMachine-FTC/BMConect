@@ -10,7 +10,7 @@
 
 ## Configurar equipes e aprovar membros
 
-1. Abra [Cloud Firestore](https://console.firebase.google.com/project/bmconect-19ee8/firestore) no projeto `bmconect-19ee8`. O app usa o banco **(default)**, em modo **Firestore Native**. Na aba **Regras**, substitua o conteúdo pelas regras novas de **Firestore-regras-v7.txt**, entregues separadamente, e publique.
+1. Abra [Cloud Firestore](https://console.firebase.google.com/project/bmconect-19ee8/firestore) no projeto `bmconect-19ee8`. O app usa o banco **(default)**, em modo **Firestore Native**. Na aba **Regras**, substitua o conteúdo pelas regras novas de **Firestore-regras-v8.txt**, entregues separadamente, e publique.
 2. No BrainConnect, o líder escolhe **Criar conta de líder**, digita o nome da equipe, clica em **Escolher conta Google**, seleciona o e-mail e confirma em **Criar equipe**. No painel inicial, copia o **ID da equipe**.
 3. O integrante escolhe **Criar conta de membro**, informa o **ID da equipe**, seleciona a conta na janela do Google e clica em **Solicitar acesso**. O líder acompanha os pedidos no painel inicial, em **Solicitações de entrada**, e clica em **Aprovar** ou **Recusar**. Quando aprovado, o integrante entra automaticamente se estiver na tela de espera.
 4. Se a pessoa já usa o Google nesse navegador, pode selecionar **Entrar com Google**. O BrainConnect consulta a inscrição da conta e abre o painel, o cadastro ou a tela de solicitação conforme o status.
@@ -67,7 +67,7 @@ Visitantes têm acesso de leitura às abas escolhidas. Anexos privados do Storag
 ## Ativar fotos, vídeos e documentos no Storage
 
 1. Abra [Storage](https://console.firebase.google.com/project/bmconect-19ee8/storage) e ative o bucket padrão `bmconect-19ee8.firebasestorage.app`, caso ainda esteja desativado. A criação e o uso do bucket podem exigir o plano Blaze.
-2. Na aba **Regras** do **Storage**, cole a nova versão de **Storage-regras-v7.txt**, entregue separadamente, e publique. Se o Console pedir autorização para o Storage consultar o Firestore, conceda a permissão.
+2. Na aba **Regras** do **Storage**, cole a nova versão de **Storage-regras-v8.txt**, entregue separadamente, e publique. Se o Console pedir autorização para o Storage consultar o Firestore, conceda a permissão.
 3. Para que o navegador possa baixar os arquivos privados, abra o bucket no **Google Cloud Console → Configuração → Compartilhamento de recursos entre origens (CORS)**. Adicione a origem do site, por exemplo `https://seu-usuario.github.io`, sem o caminho do repositório, método `GET`, cabeçalhos `Authorization`, `Content-Type`, `Range`, `X-Firebase-Storage-Version` e `X-Firebase-AppCheck`, e duração de 3600 segundos. Também é possível editar a origem em `cors-storage.json` e aplicar o arquivo pelo Google Cloud Shell:
 
    ```sh
@@ -95,3 +95,7 @@ Para consultar um recorte do banco, marque a opção de enviar uma amostra dos d
 A exportação fornecida contém o código e os esquemas SQL. Para levar registros anteriores, exporte as tabelas do Supabase/Lovable e os objetos do bucket antigo. A transferência deve preservar os IDs dos registros referenciados (por exemplo, prêmios ligados a membros), reescrever as referências dos anexos para o Storage do Firebase e vincular conversas antigas aos novos UIDs.
 
 
+
+## Nosso encurtador
+
+A liderança pode cadastrar links sociais, projetos e downloads, escolher ícones, ordenar cartões e publicar ou ocultar cada item. O catálogo público usa o mesmo Firebase e deve ser publicado em outro repositório do GitHub Pages. O README do ZIP público explica como vincular o arquivo site-config.js à equipe e configurar a URL final para copiar endereços curtos.
