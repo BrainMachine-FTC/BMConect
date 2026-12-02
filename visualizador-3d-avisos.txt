@@ -1,0 +1,7 @@
+O visualizador distribui o occt-import-js 0.0.23 (LGPL 2.1) em arquivos JavaScript e WebAssembly separados.
+Pacote publicado: https://registry.npmjs.org/occt-import-js/-/occt-import-js-0.0.23.tgz
+Código-fonte e instruções de compilação: https://github.com/kovacsv/occt-import-js
+Código-fonte do Open CASCADE Technology, usado pelo projeto: https://github.com/Open-Cascade-SAS/OCCT
+O submódulo correspondente é referenciado pelo repositório do occt-import-js.
+Three.js (MIT): https://github.com/mrdoob/three.js
+Os textos das licenças acompanham este pacote.

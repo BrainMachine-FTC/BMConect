@@ -10,7 +10,7 @@
 
 ## Configurar equipes e aprovar membros
 
-1. Abra [Cloud Firestore](https://console.firebase.google.com/project/bmconect-19ee8/firestore) no projeto `bmconect-19ee8`. O app usa o banco **(default)**, em modo **Firestore Native**. Na aba **Regras**, substitua o conteúdo pelas regras novas de **Firestore-regras-v5.txt**, entregues separadamente, e publique.
+1. Abra [Cloud Firestore](https://console.firebase.google.com/project/bmconect-19ee8/firestore) no projeto `bmconect-19ee8`. O app usa o banco **(default)**, em modo **Firestore Native**. Na aba **Regras**, substitua o conteúdo pelas regras novas de **Firestore-regras-v7.txt**, entregues separadamente, e publique.
 2. No BrainConnect, o líder escolhe **Criar conta de líder**, digita o nome da equipe, clica em **Escolher conta Google**, seleciona o e-mail e confirma em **Criar equipe**. No painel inicial, copia o **ID da equipe**.
 3. O integrante escolhe **Criar conta de membro**, informa o **ID da equipe**, seleciona a conta na janela do Google e clica em **Solicitar acesso**. O líder acompanha os pedidos no painel inicial, em **Solicitações de entrada**, e clica em **Aprovar** ou **Recusar**. Quando aprovado, o integrante entra automaticamente se estiver na tela de espera.
 4. Se a pessoa já usa o Google nesse navegador, pode selecionar **Entrar com Google**. O BrainConnect consulta a inscrição da conta e abre o painel, o cadastro ou a tela de solicitação conforme o status.
@@ -26,6 +26,15 @@ Se já havia dados no Firebase antes da versão com equipes, o administrador do 
 3. Compartilhe o ID com os usuários anteriores e aprove seus pedidos pelo painel. Os arquivos anteriores ficam acessíveis para essa equipe após publicar as novas regras do Storage.
 
 O campo usa os cadastros que já estavam na raiz do Firestore. Convém configurá-lo antes de incluir novos cadastros, porque o painel passa a usar a área anterior. Solicitações antigas de `team_access` não concedem acesso à nova versão.
+
+## CAD, ponto e perfis
+
+- Em **Robôs**, anexe um arquivo STEP de até 20 MB e preencha a descrição. Depois de salvar, abra **Visualizar CAD 3D** para girar e ampliar o modelo. O visualizador roda no navegador com WebGL e mantém o arquivo original.
+- Em **Ponto**, a liderança pode excluir registros encerrados na lista detalhada ou apagar um ponto aberto na seção **Pontos abertos**. Ao apagar um ponto aberto, o integrante pode registrar uma nova entrada.
+- Em **Membros → Editar meu perfil**, cada conta da equipe pode alterar nome, foto e banner. A liderança pode consultar o perfil dos integrantes em **Contas da equipe**.
+- Em **Membros → Contas da equipe → Dar instrução**, a líder escreve o aviso e define um prazo em horas e minutos, de 1 minuto a 7 dias. O prazo começa ao exibir o aviso para a pessoa. O aviso aparece em destaque e pode ser reaberto até expirar.
+
+O visualizador usa Three.js (MIT) e os arquivos WebAssembly e JavaScript de occt-import-js. Consulte os avisos de licença incluídos no pacote.
 
 ## Treinamento de precisão · Brain TLX
 
@@ -58,7 +67,7 @@ Visitantes têm acesso de leitura às abas escolhidas. Anexos privados do Storag
 ## Ativar fotos, vídeos e documentos no Storage
 
 1. Abra [Storage](https://console.firebase.google.com/project/bmconect-19ee8/storage) e ative o bucket padrão `bmconect-19ee8.firebasestorage.app`, caso ainda esteja desativado. A criação e o uso do bucket podem exigir o plano Blaze.
-2. Na aba **Regras** do **Storage**, cole a nova versão de **Storage-regras-v5.txt**, entregue separadamente, e publique. Se o Console pedir autorização para o Storage consultar o Firestore, conceda a permissão.
+2. Na aba **Regras** do **Storage**, cole a nova versão de **Storage-regras-v7.txt**, entregue separadamente, e publique. Se o Console pedir autorização para o Storage consultar o Firestore, conceda a permissão.
 3. Para que o navegador possa baixar os arquivos privados, abra o bucket no **Google Cloud Console → Configuração → Compartilhamento de recursos entre origens (CORS)**. Adicione a origem do site, por exemplo `https://seu-usuario.github.io`, sem o caminho do repositório, método `GET`, cabeçalhos `Authorization`, `Content-Type`, `Range`, `X-Firebase-Storage-Version` e `X-Firebase-AppCheck`, e duração de 3600 segundos. Também é possível editar a origem em `cors-storage.json` e aplicar o arquivo pelo Google Cloud Shell:
 
    ```sh
