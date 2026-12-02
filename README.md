@@ -99,3 +99,11 @@ A exportação fornecida contém o código e os esquemas SQL. Para levar registr
 ## Nosso encurtador
 
 A liderança pode cadastrar links sociais, projetos e downloads, escolher ícones, ordenar cartões e publicar ou ocultar cada item. O catálogo público usa o mesmo Firebase e deve ser publicado em outro repositório do GitHub Pages. O README do ZIP público explica como vincular o arquivo site-config.js à equipe e configurar a URL final para copiar endereços curtos.
+
+## BMScout
+
+Na barra lateral, abra **BMScout**, ao lado de **Torneios**. Pesquise pelo nome ou número da equipe, ou filtre eventos por região e data. O número 17728 abre o perfil da BrainMachine. Na temporada 2025, o evento BRCMP tem partidas e classificações do campeonato brasileiro. Use **Recordes** para consultar os rankings por temporada, com filtro opcional de região.
+
+O acesso à aba acompanha a permissão **Torneios**. As consultas públicas do FTCScout são feitas pelo navegador, sem chave de API ou alterações no Firebase. Ligas, avatares e avanço usam a API beta documentada pelo FTCScout e dependem da disponibilidade e do acesso a esse serviço.
+
+Fontes: [FTCScout](https://ftcscout.org/) e [documentação REST beta](https://ftcscout.mmathijs.nl/api/rest).
