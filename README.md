@@ -107,3 +107,13 @@ Na barra lateral, abra **BMScout**, ao lado de **Torneios**. Pesquise pelo nome 
 O acesso à aba acompanha a permissão **Torneios**. As consultas públicas do FTCScout são feitas pelo navegador, sem chave de API ou alterações no Firebase. Ligas, avatares e avanço usam a API beta documentada pelo FTCScout e dependem da disponibilidade e do acesso a esse serviço.
 
 Fontes: [FTCScout](https://ftcscout.org/) e [documentação REST beta](https://ftcscout.mmathijs.nl/api/rest).
+
+## FTC Quest e exclusão de links
+
+Publique as regras da v10 em **Firestore Database → Regras** e **Storage → Regras** do projeto **bmconect-19ee8**. Atualize a raiz do repositório do BMConnect com o conteúdo do ZIP. O site público consulta o catálogo no mesmo projeto e recebe as exclusões sem precisar de novo pacote.
+
+Em **Treinamentos → FTC Quest**, o membro pode estudar as lições, consultar os guias e registrar tentativas com a conta que já usa no BMConnect. A líder pode usar **Criar desafio** para publicar de uma a dez perguntas com quatro alternativas cada. Em **Desempenho dos membros**, selecione a pessoa e o desafio para acompanhar a evolução, ver o aproveitamento e conferir o histórico.
+
+O ZIP antigo fornece o conteúdo das lições. O progresso armazenado anteriormente no Firebase do FTC Quest não está no ZIP e não foi importado. Os desafios são atividades de estudo com feedback e as respostas ficam disponíveis ao aplicativo cliente. A pontuação serve ao acompanhamento pedagógico da equipe.
+
+Em **Nosso encurtador**, use a lixeira ao lado de um cartão e confirme a exclusão. A operação desativa o endereço curto e remove o cartão do site público. Para cartões de download, o aplicativo também solicita a remoção do arquivo vinculado.
