@@ -117,3 +117,7 @@ Em **Treinamentos → FTC Quest**, o membro pode estudar as lições, consultar 
 O ZIP antigo fornece o conteúdo das lições. O progresso armazenado anteriormente no Firebase do FTC Quest não está no ZIP e não foi importado. Os desafios são atividades de estudo com feedback e as respostas ficam disponíveis ao aplicativo cliente. A pontuação serve ao acompanhamento pedagógico da equipe.
 
 Em **Nosso encurtador**, use a lixeira ao lado de um cartão e confirme a exclusão. A operação desativa o endereço curto e remove o cartão do site público. Para cartões de download, o aplicativo também solicita a remoção do arquivo vinculado.
+
+## Blog da equipe
+
+Use as regras v11 do Firestore e Storage com os dois sites. No BMConnect, a líder abre **Blog da equipe** para criar, editar, publicar e excluir posts e moderar comentários. Use **Copiar configuração** para vincular o pacote público, publicado em outro repositório. As instruções de GitHub Pages, domínio autorizado e CORS estão no README do pacote do blog.
