@@ -4,4 +4,4 @@ window.brainiaConfig = {
 };
 
 // URL do Worker novo, sem /v1/chat/completions no fim.
-window.brainiaWorkerUrl = "";
+window.brainiaWorkerUrl = "https://brainia-nvidia.ftccatalao.workers.dev";
