@@ -1,0 +1,25 @@
+{
+  "name": "BMConnect · BrainMachine",
+  "short_name": "BMConnect",
+  "lang": "pt-BR",
+  "description": "Central da equipe BrainMachine",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f9f5fc",
+  "theme_color": "#51317c",
+  "icons": [
+    {
+      "src": "./bmconnect-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./bmconnect-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
