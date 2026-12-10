@@ -10,7 +10,7 @@
 
 ## Configurar equipes e aprovar membros
 
-1. Abra [Cloud Firestore](https://console.firebase.google.com/project/bmconect-19ee8/firestore) no projeto `bmconect-19ee8`. O app usa o banco **(default)**, em modo **Firestore Native**. Na aba **Regras**, substitua o conteúdo pelas regras novas de **Firestore-regras-v8.txt**, entregues separadamente, e publique.
+1. Abra [Cloud Firestore](https://console.firebase.google.com/project/bmconect-19ee8/firestore) no projeto `bmconect-19ee8`. O app usa o banco **(default)**, em modo **Firestore Native**. Na aba **Regras**, substitua o conteúdo pelas regras novas de **Firestore-regras-v29.txt**, entregues separadamente, e publique.
 2. No BrainConnect, o líder escolhe **Criar conta de líder**, digita o nome da equipe, clica em **Escolher conta Google**, seleciona o e-mail e confirma em **Criar equipe**. No painel inicial, copia o **ID da equipe**.
 3. O integrante escolhe **Criar conta de membro**, informa o **ID da equipe**, seleciona a conta na janela do Google e clica em **Solicitar acesso**. O líder acompanha os pedidos no painel inicial, em **Solicitações de entrada**, e clica em **Aprovar** ou **Recusar**. Quando aprovado, o integrante entra automaticamente se estiver na tela de espera.
 4. Se a pessoa já usa o Google nesse navegador, pode selecionar **Entrar com Google**. O BrainConnect consulta a inscrição da conta e abre o painel, o cadastro ou a tela de solicitação conforme o status.
@@ -121,3 +121,4 @@ Em **Nosso encurtador**, use a lixeira ao lado de um cartão e confirme a exclus
 ## Blog da equipe
 
 Use as regras v11 do Firestore e Storage com os dois sites. No BMConnect, a líder abre **Blog da equipe** para criar, editar, publicar e excluir posts e moderar comentários. Use **Copiar configuração** para vincular o pacote público, publicado em outro repositório. As instruções de GitHub Pages, domínio autorizado e CORS estão no README do pacote do blog.
+
