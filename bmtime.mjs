@@ -178,6 +178,7 @@ export function createBMTime(api) {
       h('h2', { className: 'font-bold' }, 'Lançar ponto em lote'),
       h('form', { onSubmit: prepare, className: 'grid gap-3' },
         label('Pessoas', choices(mode, setMode, [['all', 'Todo mundo'], ['ftc', 'Só FTC'], ['frc', 'Só FRC'], ['custom', 'Selecionar pessoas']])),
+        button('Selecionar todo mundo', () => { setMode('all'); setSelected(targets.map(([uid]) => uid)); }, form.busy || !rosterReady),
         mode === 'custom' && h('fieldset', { className: 'flex flex-wrap gap-4' }, h('legend', null, 'Integrantes'),
           targets.map(([uid, name]) => h('label', { key: uid, className: 'flex gap-2' },
             h('input', { type: 'checkbox', checked: selected.includes(uid),
@@ -415,6 +416,8 @@ export function createBMTime(api) {
         label('Cor', input('color', draft.color, value => change('color', value))),
         label('Dia importante', h('input', { type: 'checkbox', checked: draft.important, onChange: e => change('important', e.target.checked) })),
         h('fieldset', { className: 'grid gap-2' }, h('legend', null, 'Integrantes responsáveis'),
+          button('Selecionar todo mundo', () => change('assigned', { ...draft.assigned,
+            ...Object.fromEntries(members.map(member => [member.uid, member.name])) }), form.busy || !members.length),
           members.map(member => h('label', { key: member.uid, className: 'flex gap-2' },
             h('input', { type: 'checkbox', checked: Object.hasOwn(draft.assigned, member.uid), onChange: event => {
               const assigned = { ...draft.assigned };
@@ -429,5 +432,66 @@ export function createBMTime(api) {
             if (window.confirm('Excluir este evento?')) form.save(async () => { await remove(ref(draft.id)); setDraft(null); });
           }, form.busy))));
   }
-  return { Competition, PointTools, Calendar, WeeklyBoard, ProfileTotal };
+  function CompleteTraining({ members, courses, catalogError, saveChunk, refresh }) {
+    const form = useSave();
+    const [people, setPeople] = useState([]);
+    const [items, setItems] = useState([]);
+    const [result, setResult] = useState('');
+    const [filter, setFilter] = useState('');
+    const clean = text => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+    const matching = courses?.filter(course => clean(course.title).includes(clean(filter))) ?? [];
+    const selectedMembers = (members ?? []).filter(member => people.includes(member.uid));
+    const selectedCourses = (courses ?? []).filter(course => items.includes(course.key));
+    function picker(title, data, ids, set, idOf, titleOf, all = data) {
+      return h('fieldset', { className: 'min-w-0 space-y-2' }, h('legend', { className: 'font-bold' }, title),
+        button('Selecionar todos', () => set(all.map(idOf)), form.busy || !all.length),
+        button('Limpar seleção', () => set([]), form.busy || !ids.length),
+        h('div', { className: 'max-h-64 overflow-auto rounded border p-2 space-y-1' }, data.map(item => {
+          const id = idOf(item);
+          return h('label', { key: id, className: 'flex items-start gap-2' }, h('input', {
+            type: 'checkbox', checked: ids.includes(id), disabled: form.busy, onChange: event =>
+              set(current => event.target.checked ? [...current, id] : current.filter(other => other !== id))
+          }), titleOf(item));
+        })));
+    }
+    function submit(event) {
+      event.preventDefault();
+      if (!selectedMembers.length || !selectedCourses.length ||
+          !window.confirm('Marcar ' + selectedCourses.length + ' treinamento(s) como concluído(s) para ' +
+            selectedMembers.length + ' membro(s)?')) return;
+      form.save(async () => {
+        setResult('');
+        const pairs = selectedMembers.flatMap(member => selectedCourses.map(course => ({ uid: member.uid, course })));
+        let completed = 0, processed = 0;
+        try {
+          for (let index = 0; index < pairs.length; index += 6) {
+            const chunk = pairs.slice(index, index + 6);
+            completed += await saveChunk(chunk);
+            processed += chunk.length;
+            setResult(processed + ' de ' + pairs.length + ' conclusões verificadas.');
+          }
+          setResult(completed + ' nova(s) conclusão(ões). ' + (pairs.length - completed) + ' já estavam concluídas.');
+        } catch (error) {
+          setResult(processed + ' de ' + pairs.length + ' conclusões verificadas. Você pode repetir a seleção.');
+          throw error;
+        } finally {
+          await refresh();
+        }
+      });
+    }
+    return h('details', { className: panel }, h('summary', { className: 'font-bold cursor-pointer' }, 'Concluir treinamentos em lote'),
+      alert(catalogError || form.error),
+      (!members || !courses) && !catalogError && h('p', { role: 'status' }, 'Carregando membros e treinamentos…'),
+      h('form', { onSubmit: submit, className: 'space-y-3' },
+        h('div', { className: 'grid gap-4 md:grid-cols-2' },
+          picker('Membros', members ?? [], people, setPeople, item => item.uid, item => item.name),
+          h('div', { className: 'space-y-2' }, label('Buscar treinamento', input('search', filter, setFilter)),
+            picker('Treinamentos', matching, items, setItems, item => item.key, item => item.title, courses ?? []))),
+        h('p', { role: 'status' }, selectedMembers.length + ' membro(s) · ' + selectedCourses.length + ' treinamento(s)'),
+        h('button', { className: field, disabled: form.busy || !selectedMembers.length || !selectedCourses.length },
+          form.busy ? 'Registrando…' : 'Marcar como concluídos'),
+        result && h('p', { role: 'status' }, result)));
+  }
+
+  return { Competition, PointTools, Calendar, WeeklyBoard, ProfileTotal, CompleteTraining };
 }
