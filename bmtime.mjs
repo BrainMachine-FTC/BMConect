@@ -1,5 +1,40 @@
+const hoursModes = [['all', 'Geral'], ['ftc', 'FTC'], ['frc', 'FRC']];
+
+export function matchesModality(filter, category) {
+  return filter === 'all' || category === filter ||
+    category === 'both' && (filter === 'ftc' || filter === 'frc');
+}
+
+export function calculateHours(entries, days, includes = () => true, dayLabel = day => day) {
+  const data = days.map(day => ({ day: dayLabel(day.day), ms: 0 }));
+  const totals = new Map();
+  const sessions = [];
+  const seen = new Set();
+
+  for (const entry of entries ?? []) {
+    if (!entry.leftAt || !includes(entry.uid)) continue;
+    const key = entry.id ? entry.uid + '/' + entry.id : null;
+    if (key && seen.has(key)) continue;
+    if (key) seen.add(key);
+    const start = entry.enteredAt?.toMillis();
+    const stop = entry.leftAt.toMillis();
+    if (!Number.isFinite(start) || !Number.isFinite(stop) || stop <= start) continue;
+    let worked = 0;
+    days.forEach((day, i) => {
+      const elapsed = Math.max(0, Math.min(stop, day.end) - Math.max(start, day.start));
+      data[i].ms += elapsed;
+      worked += elapsed;
+    });
+    if (!worked) continue;
+    totals.set(entry.uid, (totals.get(entry.uid) ?? 0) + worked);
+    sessions.push({ id: entry.id, uid: entry.uid, start, stop, worked,
+      feedback: entry.feedback, extra: entry.kind === 'extra', emergency: entry.exitKind === 'emergency' });
+  }
+  return { data, totals, sessions };
+}
+
 export function createBMTime(api) {
-  const { react, doc, collection, listen, write, update, remove, timestamp, serverTimestamp, createMissing, watchEntries, formatHours, formatDay } = api;
+  const { react, doc, collection, listen, write, update, remove, timestamp, serverTimestamp, createMissing, watchEntries, formatHours, formatDay, daysInRange, dayLabel, HoursChart } = api;
   const { createElement: h, useEffect, useState } = react;
   const field = 'rounded-md border bg-background px-3 py-2';
   const panel = 'surface-panel rounded-xl space-y-4 p-4';
@@ -48,23 +83,31 @@ export function createBMTime(api) {
     return { roster, category: (uid, profile) => saved.get(uid) || original.get(uid) || profileCategories[profile?.competition] || '' };
   }
 
-  function useAssignedFilter(team, profiles) {
+  function useHoursFilter(team, profiles, title = 'Modalidade') {
     const [filter, setFilter] = useState('all');
     const { roster, category } = useCompetitions(team, profiles);
-    const options = [['all', 'Todo mundo'], ['ftc', 'FTC'], ['frc', 'FRC'], ['both', 'FTC e FRC']];
-    const matching = (uid, profile) => filter === 'all' || category(uid, profile) === filter;
+    const ready = filter === 'all' || Boolean(roster.value);
+    return {
+      filter, ready,
+      matches: (uid, profile) => ready && matchesModality(filter, category(uid, profile)),
+      control: team && h('div', { className: 'space-y-1' },
+        label(title, choices(filter, setFilter, hoursModes, { disabled: !roster.value })),
+        alert(roster.error))
+    };
+  }
+
+  function useAssignedFilter(team, profiles) {
+    const { filter, matches, control } = useHoursFilter(team, profiles, 'Mostrar responsáveis');
     const matchesEvent = item => filter === 'all' ||
-      Object.keys(item.assigned ?? {}).some(uid => matching(uid));
+      Object.keys(item.assigned ?? {}).some(uid => matches(uid));
     const matchesTask = task => {
       if (filter === 'all') return true;
-      const profile = task.assignee_id ? profiles?.find(person => person.id === task.assignee_id) :
-        profiles?.filter(person => person.name === task.assignee);
-      if (Array.isArray(profile)) return profile.length === 1 && matching(profile[0].account_uid, profile[0]);
-      return matching(profile?.account_uid ?? task.assignee_id, profile);
+      const profile = task.assignee_id ? profiles?.find(person => person.id === task.assignee_id
+        || person.account_uid === task.assignee_id) : profiles?.filter(person => person.name === task.assignee);
+      if (Array.isArray(profile)) return profile.length === 1 && matches(profile[0].account_uid, profile[0]);
+      return matches(profile?.account_uid ?? task.assignee_id, profile);
     };
-    return { matchesEvent, matchesTask, control: team && h('div', { className: 'space-y-1' },
-      label('Mostrar responsáveis', choices(filter, setFilter, options, { disabled: !roster.value })),
-      alert(roster.error)) };
+    return { matchesEvent, matchesTask, control };
   }
 
   function TeamHours({ team, profiles, members }) {
@@ -86,41 +129,36 @@ export function createBMTime(api) {
       alert(state.error || form.error));
   }
   function Summary({ team, entries, members, uid, name, profiles, dashboard = false }) {
-    const [filter, setFilter] = useState("geral");
-    const [month, setMonth] = useState(() => formatDay(new Date()).slice(0, 7));
-    const { roster, category } = useCompetitions(team, profiles);
-    const totals = new Map();
-    if (month) {
-      const [year, number] = month.split('-').map(Number);
-      const start = new Date(year, number - 1, 1).getTime();
-      const end = new Date(year, number, 1).getTime();
-      for (const entry of entries ?? []) {
-        if (!entry.leftAt) continue;
-        const elapsed = Math.max(0, Math.min(end, entry.leftAt.toMillis()) - Math.max(start, entry.enteredAt.toMillis()));
-        if (elapsed) totals.set(entry.uid, (totals.get(entry.uid) || 0) + elapsed);
-      }
+    const now = new Date();
+    const [from, setFrom] = useState(() => formatDay(new Date(now.getFullYear(), now.getMonth(), 1)));
+    const [to, setTo] = useState(() => formatDay(now));
+    const filter = useHoursFilter(team, profiles);
+    const days = daysInRange(from, to);
+    const {data, totals} = calculateHours(entries, days, filter.matches, dayLabel);
+    const names = new Map((members ?? []).map(member => [member.uid, member.name]));
+    for (const member of profiles ?? []) {
+      if (member.account_uid && !names.has(member.account_uid)) names.set(member.account_uid, member.name);
     }
-    const names = new Map([[uid, name], ...members.map(member => [member.uid, member.name])]);
-    const order = [...totals].sort((a, b) => b[1] - a[1]);
-    const maximum = order[0]?.[1] || 1;
-    const groups = [['geral', 'Geral'], ['ftc', 'FTC'], ['frc', 'FRC'], ['both', 'FTC e FRC']];
+    if (uid && name) names.set(uid, name);
+    const total = [...totals.values()].reduce((sum, hours) => sum + hours, 0);
+    const ranking = [...totals].sort((a, b) => b[1] - a[1]);
     return h('section', { className: panel },
       h('h2', { className: 'font-bold' }, dashboard ? 'Horas trabalhadas' : 'Gráficos de ponto'),
-      label('Mês', input('month', month, setMonth)),
-      dashboard && label('Modalidade', choices(filter, setFilter, groups)), alert(roster.error),
-      h('div', { style: { display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 15rem), 1fr))' } },
-        groups.filter(([group]) => !dashboard || group === filter).map(([group, heading]) => {
-          const shown = order.filter(([id]) => group === 'geral' || group === category(id));
-          return h('section', { key: group, className: 'rounded-lg border p-3 space-y-2' },
-            !dashboard && h('h3', { className: 'font-bold' }, heading),
-            group !== 'geral' && !roster.value ? h('p', null, roster.error ? 'Modalidades indisponíveis.' : 'Carregando modalidades…') :
-            shown.length ? shown.map(([id, elapsed]) => h('div', { key: id, className: 'text-sm' },
-              h('div', { className: 'flex justify-between gap-2' },
+      h('div', { className: 'grid gap-3 sm:grid-cols-3' },
+        label('De', input('date', from, setFrom)),
+        label('Até', input('date', to, setTo)), filter.control),
+      !days.length ? h('p', { role: 'status' }, 'Escolha um período válido de até 366 dias.') :
+        !filter.ready ? h('p', { role: 'status' }, 'As modalidades estão indisponíveis.') :
+        entries == null ? h('p', { role: 'status' }, 'Aguardando os registros de ponto…') :
+        !total ? h('p', { role: 'status' }, 'Sem horas encerradas neste período para a modalidade escolhida.') :
+        h(react.Fragment, null,
+          h('p', { className: 'text-xl font-bold', 'aria-label': 'Total do período' }, formatHours(total)),
+          h(HoursChart, { data }),
+          h('details', null, h('summary', { className: 'cursor-pointer font-semibold' }, 'Total por integrante'),
+            h('ul', { className: 'divide-y divide-border text-sm' },
+              ranking.map(([id, elapsed]) => h('li', { key: id, className: 'flex justify-between gap-3 py-2' },
                 h('span', null, names.get(id) ?? 'Conta ' + id.slice(0, 8)),
-                h('span', { style: { whiteSpace: 'nowrap' } }, formatHours(elapsed))),
-              h('div', { 'aria-hidden': true, className: 'h-2 rounded bg-primary', style: { width: (100 * elapsed / maximum) + '%' } })))
-              : h('p', null, 'Sem horas registradas neste mês.'));
-        })));
+                h('span', { className: 'whitespace-nowrap' }, formatHours(elapsed))))))));
   }
 
   function ProfileTotal({ team, uid }) {
@@ -546,5 +584,5 @@ export function createBMTime(api) {
         result && h('p', { role: 'status' }, result)));
   }
 
-  return { Competition, PointTools, Calendar, WeeklyBoard, ProfileTotal, CompleteTraining, TeamHours, useAssignedFilter };
+  return { Competition, PointTools, Calendar, WeeklyBoard, ProfileTotal, CompleteTraining, TeamHours, useAssignedFilter, useHoursFilter };
 }
