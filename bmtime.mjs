@@ -313,7 +313,9 @@ export function createBMTime(api) {
   }
 
   function Calendar({ team, leader, members }) {
-    const [month, setMonth] = useState(() => formatDay(new Date()).slice(0, 7));
+    const today = formatDay(new Date());
+    const [month, setMonth] = useState(() => today.slice(0, 7));
+    const [selected, setSelected] = useState(() => today);
     const [draft, setDraft] = useState(null);
     const state = useLive(team, () => collection('teams', team, 'bmtime_events'), rows);
     const form = useSave();
@@ -323,7 +325,18 @@ export function createBMTime(api) {
     const events = (state.value ?? []).filter(event => event.date.startsWith(month + '-'));
     const change = (key, value) => setDraft(current => ({ ...current, [key]: value }));
     const start = date => setDraft({ date, title: '', details: '', type: 'atividade', color: defaultColors.atividade, important: false, assigned: {} });
-    const navigate = offset => setMonth(formatDay(new Date(year, number - 1 + offset, 1)).slice(0, 7));
+    function showMonth(value) {
+      if (!value) return;
+      setMonth(value);
+      setSelected(value === today.slice(0, 7) ? today : value + '-01');
+    }
+    const navigate = offset => showMonth(formatDay(new Date(year, number - 1 + offset, 1)).slice(0, 7));
+    const selectedEvents = events.filter(item => item.date === selected)
+      .sort((a, b) => Number(b.important) - Number(a.important) || a.title.localeCompare(b.title, 'pt-BR'));
+    const weekdayNames = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+    const dayLabel = date => new Date(date + 'T12:00:00').toLocaleDateString('pt-BR',
+      { weekday: 'long', day: 'numeric', month: 'long' });
+    const themedButton = { background: 'var(--primary)', color: 'var(--primary-foreground)' };
     const ref = id => teamDoc(team, 'bmtime_events', id);
     function submit(event) {
       event.preventDefault();
@@ -333,46 +346,66 @@ export function createBMTime(api) {
         await write(id ? ref(id) : doc(collection('teams', team, 'bmtime_events')),
           { ...data, title: data.title.trim(), details: data.details.trim() });
         setMonth(data.date.slice(0, 7));
+        setSelected(data.date);
         setDraft(null);
       });
     }
     return h('main', { className: 'mx-auto max-w-6xl space-y-4' },
       h('h1', { className: 'text-2xl font-bold' }, 'BMTime'),
       h('section', { className: panel },
-        h('div', { className: 'flex flex-wrap items-center gap-2' },
-          button('Mês anterior', () => navigate(-1)), button('Próximo mês', () => navigate(1)),
-          label('Mês da agenda', input('month', month, value => { if (value) setMonth(value); })),
-          leader && button('Novo evento', () => start(month + '-01'), form.busy)),
-        alert(state.error || form.error),
-        h('div', { className: 'overflow-x-auto' },
-          h('div', { className: 'min-w-[38rem] overflow-hidden rounded-xl border', style: { background: '#fff', color: '#171717' } },
-            h('header', { className: 'flex items-center justify-between px-3 py-2', style: { background: '#e5e5e5', fontWeight: 900, fontSize: 'clamp(1.4rem, 4vw, 2.75rem)' } },
-              h('span', null, year),
-              h('span', { style: { color: '#b91c1c', textTransform: 'uppercase' } }, first.toLocaleDateString('pt-BR', { month: 'long' })),
-              h('span', { 'aria-hidden': true }, year)),
-            h('div', { className: 'grid grid-cols-7' },
-            ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'].map((day, index) =>
-              h('strong', { key: day, className: 'text-center py-1 uppercase text-xs',
-                style: { background: index === 0 ? '#b91c1c' : '#171717', color: 'white' } }, day)),
-            Array.from({ length: first.getDay() }, (_, index) => h('div', { key: 'empty-' + index, className: 'border' })),
-            Array.from({ length: days }, (_, index) => {
-              const date = month + '-' + String(index + 1).padStart(2, '0');
-              const daily = events.filter(item => item.date === date);
-              const important = daily.find(item => item.important);
-              const numberStyle = { color: (first.getDay() + index) % 7 === 0 ? '#b91c1c' : '#171717',
-                fontSize: 'clamp(1.6rem, 5vw, 3.2rem)', lineHeight: 1, fontWeight: 900 };
-              return h('section', { key: date, className: 'min-h-20 border p-1 space-y-1 text-center',
-                style: important ? { boxShadow: 'inset 0 3px ' + important.color } : undefined },
-                leader ? h('button', { type: 'button', style: numberStyle, 'aria-label': 'Adicionar evento em ' + date,
-                  onClick: () => start(date) }, index + 1) : h('span', { style: numberStyle }, index + 1),
-                daily.map(item => h('details', { key: item.id, className: 'break-words rounded border-l-4 p-1 text-sm',
-                  style: { borderColor: item.color } },
-                  h('summary', null, (item.important ? '★ ' : '') + item.title),
-                  h('p', null, types.find(([key]) => key === item.type)?.[1]),
-                  item.details && h('p', null, item.details),
-                  Object.values(item.assigned).length > 0 && h('p', null, Object.values(item.assigned).join(', ')),
-                  leader && button('Editar', () => setDraft(item), form.busy))));
-            }))))),
+        h('header', { className: 'flex flex-wrap items-center justify-between gap-3' },
+          h('h2', { className: 'text-xl font-bold capitalize', style: { color: 'var(--foreground)' } },
+            first.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })),
+          h('div', { className: 'flex flex-wrap items-center gap-2' },
+            h('button', { type: 'button', className: field, onClick: () => navigate(-1), 'aria-label': 'Mês anterior' }, '‹'),
+            button('Hoje', () => showMonth(today.slice(0, 7))),
+            h('button', { type: 'button', className: field, onClick: () => navigate(1), 'aria-label': 'Próximo mês' }, '›'),
+            input('month', month, showMonth, { 'aria-label': 'Ir para mês' }))),
+        alert(state.error),
+        h('div', { className: 'overflow-hidden rounded-xl border', style: {
+          display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+          gap: 1, background: 'var(--border)', color: 'var(--foreground)'
+        } },
+          weekdayNames.map(day => h('div', { key: day, title: day, className: 'text-center py-2 text-xs font-bold',
+            style: { background: 'var(--muted)', color: 'var(--muted-foreground)' } }, day.slice(0, 3))),
+          Array.from({ length: Math.ceil((first.getDay() + days) / 7) * 7 }, (_, index) => {
+            const number = index - first.getDay() + 1;
+            if (number < 1 || number > days) {
+              return h('div', { key: 'empty-' + index, 'aria-hidden': true, style: { background: 'var(--muted)' } });
+            }
+            const date = month + '-' + String(number).padStart(2, '0');
+            const daily = events.filter(item => item.date === date);
+            const isSelected = date === selected;
+            return h('button', { key: date, type: 'button', className: 'text-left p-1 sm:p-2',
+              onClick: () => setSelected(date), 'aria-label': dayLabel(date) + ', ' + daily.length + ' evento(s)',
+              'aria-current': date === today ? 'date' : undefined, 'aria-pressed': isSelected,
+              style: { minWidth: 0, minHeight: 'clamp(3rem, 8vw, 6rem)', alignContent: 'start', display: 'grid', gap: 4,
+                color: 'var(--foreground)', background: isSelected ? 'var(--accent)' : 'var(--card)',
+                boxShadow: isSelected ? 'inset 0 0 0 2px var(--primary)' : undefined } },
+              h('span', { className: 'inline-flex items-center justify-center rounded-full text-sm font-bold',
+                style: { width: 24, height: 24, ...(date === today ? themedButton : {}) } }, number),
+              daily.slice(0, 2).map(item => h('span', { key: item.id, className: 'truncate rounded text-xs',
+                style: { borderInlineStart: '3px solid ' + item.color, background: 'var(--muted)', paddingInline: 3 } },
+                (item.important ? '★ ' : '') + item.title)),
+              daily.length > 2 && h('span', { className: 'text-xs', style: { color: 'var(--muted-foreground)' } },
+                '+' + (daily.length - 2)));
+          }))),
+      h('section', { className: panel, 'aria-labelledby': 'bmtime-selected-day' },
+        h('header', { className: 'flex flex-wrap items-center justify-between gap-2' },
+          h('h2', { id: 'bmtime-selected-day', className: 'text-lg font-bold capitalize' }, dayLabel(selected)),
+          leader && h('button', { type: 'button', className: field, style: themedButton,
+            onClick: () => start(selected), disabled: form.busy }, 'Novo evento')),
+        state.value && selectedEvents.length === 0 && h('p', { style: { color: 'var(--muted-foreground)' } }, 'Nenhum evento neste dia.'),
+        !state.value && !state.error && h('p', null, 'Carregando agenda…'),
+        selectedEvents.map(item => h('article', { key: item.id, className: 'rounded-lg border p-3 space-y-1',
+          style: { borderInlineStart: '4px solid ' + item.color, background: 'var(--card)' } },
+          h('div', { className: 'flex flex-wrap items-center justify-between gap-2' },
+            h('h3', { className: 'font-bold' }, (item.important ? '★ ' : '') + item.title),
+            leader && button('Editar', () => setDraft(item), form.busy)),
+          h('p', { className: 'text-sm', style: { color: 'var(--muted-foreground)' } },
+            types.find(([key]) => key === item.type)?.[1]),
+          item.details && h('p', { className: 'whitespace-pre-wrap break-words' }, item.details),
+          Object.keys(item.assigned).length > 0 && h('p', { className: 'text-sm' }, 'Responsáveis · ' + Object.values(item.assigned).join(', '))))),
       leader && draft && h('form', { onSubmit: submit, className: panel },
         h('h2', { className: 'font-bold' }, draft.id ? 'Editar evento' : 'Novo evento'),
         label('Título', input('text', draft.title, value => change('title', value), { required: true, maxLength: 120 })),
