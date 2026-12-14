@@ -18,7 +18,7 @@ export function createBMTime(api) {
     useEffect(() => {
       if (!scope) return;
       const target = source();
-      const subscribe = target.uid && target.team ? (next, error) => watchEntries(target.team, target.uid, next, error) : (next, error) => listen(target, next, error);
+      const subscribe = target.type === "point-entries" ? (next, error) => watchEntries(target.team, target.uid, next, error) : (next, error) => listen(target, next, error);
       return subscribe(snapshot => set({ scope, value: transform(snapshot) }),
         () => set({ scope, error: 'Não foi possível carregar os dados do Firestore.' }));
     }, [scope]);
@@ -67,29 +67,12 @@ export function createBMTime(api) {
       alert(roster.error)) };
   }
 
-  function TeamCompetitionFilter({ team, profiles, members, failed }) {
-    const [filter, setFilter] = useState('all');
-    const { roster, category } = useCompetitions(team, profiles);
-    const linked = new Set((profiles ?? []).map(profile => profile.account_uid).filter(Boolean));
-    const people = [...(profiles ?? []), ...(members ?? []).filter(member => !linked.has(member.uid))];
-    const show = people.map(person => ({
-      key: person.account_uid || person.uid || person.id,
-      name: person.name,
-      competition: category(person.account_uid || person.uid, person)
-    })).filter(person => filter === 'all' || person.competition === filter)
-      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-    return h('section', { className: panel + ' mt-6' },
-      h('h2', { className: 'font-bold' }, 'Membros por modalidade'),
-      label('Modalidade', choices(filter, setFilter, [['all', 'Todos'], ...Object.entries(competitionLabels)],
-        { disabled: !roster.value || !profiles || !members })),
-      alert(roster.error || (failed && 'Não foi possível carregar os membros.')),
-      !roster.value || !profiles || !members ? (!roster.error && !failed && h('p', { role: 'status' }, 'Carregando membros…')) :
-        h(react.Fragment, null,
-          h('p', { role: 'status' }, show.length + ' integrante(s)'),
-          show.length ? h('ul', { className: 'max-h-64 overflow-auto divide-y' },
-            show.map(person => h('li', { key: person.key, className: 'flex flex-wrap justify-between gap-2 py-2' },
-              h('span', null, person.name), h('span', { className: 'text-sm text-muted-foreground' }, competitionLabels[person.competition]))))
-            : h('p', null, 'Nenhum integrante nesta modalidade.')));
+  function TeamHours({ team, profiles, members }) {
+    const entries = useLive(team + '/hours', () => ({ team, uid: null, type: 'point-entries' }), snapshot => snapshot);
+    return h('div', { className: 'mt-6' },
+      alert(entries.error),
+      entries.value ? h(Summary, { team, entries: entries.value, members: members ?? [], profiles, dashboard: true }) :
+        !entries.error && h('p', { role: 'status' }, 'Carregando horas trabalhadas…'));
   }
 
   function Competition({ uid, team, profiles }) {
@@ -102,7 +85,8 @@ export function createBMTime(api) {
         competitionOptions, { disabled: state.value === undefined || form.busy })),
       alert(state.error || form.error));
   }
-  function Summary({ team, entries, members, uid, name, profiles }) {
+  function Summary({ team, entries, members, uid, name, profiles, dashboard = false }) {
+    const [filter, setFilter] = useState("geral");
     const [month, setMonth] = useState(() => formatDay(new Date()).slice(0, 7));
     const { roster, category } = useCompetitions(team, profiles);
     const totals = new Map();
@@ -119,14 +103,16 @@ export function createBMTime(api) {
     const names = new Map([[uid, name], ...members.map(member => [member.uid, member.name])]);
     const order = [...totals].sort((a, b) => b[1] - a[1]);
     const maximum = order[0]?.[1] || 1;
+    const groups = [['geral', 'Geral'], ['ftc', 'FTC'], ['frc', 'FRC'], ['both', 'FTC e FRC']];
     return h('section', { className: panel },
-      h('h2', { className: 'font-bold' }, 'Gráficos de ponto'),
-      label('Mês', input('month', month, setMonth)), alert(roster.error),
+      h('h2', { className: 'font-bold' }, dashboard ? 'Horas trabalhadas' : 'Gráficos de ponto'),
+      label('Mês', input('month', month, setMonth)),
+      dashboard && label('Modalidade', choices(filter, setFilter, groups)), alert(roster.error),
       h('div', { style: { display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 15rem), 1fr))' } },
-        [['geral', 'Geral'], ['ftc', 'FTC'], ['frc', 'FRC'], ['both', 'FTC e FRC']].map(([group, heading]) => {
+        groups.filter(([group]) => !dashboard || group === filter).map(([group, heading]) => {
           const shown = order.filter(([id]) => group === 'geral' || group === category(id));
           return h('section', { key: group, className: 'rounded-lg border p-3 space-y-2' },
-            h('h3', { className: 'font-bold' }, heading),
+            !dashboard && h('h3', { className: 'font-bold' }, heading),
             group !== 'geral' && !roster.value ? h('p', null, roster.error ? 'Modalidades indisponíveis.' : 'Carregando modalidades…') :
             shown.length ? shown.map(([id, elapsed]) => h('div', { key: id, className: 'text-sm' },
               h('div', { className: 'flex justify-between gap-2' },
@@ -139,7 +125,7 @@ export function createBMTime(api) {
 
   function ProfileTotal({ team, uid }) {
     const entries = useLive(team + '/' + uid,
-      () => ({ team, uid }), snapshot => snapshot);
+      () => ({ team, uid, type: "point-entries" }), snapshot => snapshot);
     const reset = useLive(team, () => teamDoc(team, 'settings', 'point-reset'),
       snapshot => snapshot.get('cutoff')?.toMillis() ?? 0);
     const sumHours = (cutoff = 0) => (entries.value ?? []).reduce((sum, entry) => sum + (entry.leftAt ?
@@ -372,7 +358,7 @@ export function createBMTime(api) {
             update(teamDoc(team, 'bmtime_events', item.id), { status })), stages, { disabled: form.busy }))))))));
   }
 
-  function Calendar({ team, leader, members, profiles }) {
+  function Calendar({ team, leader, members, profiles, calendarOnly = false }) {
     const today = formatDay(new Date());
     const [month, setMonth] = useState(() => today.slice(0, 7));
     const [selected, setSelected] = useState(() => today);
@@ -411,8 +397,8 @@ export function createBMTime(api) {
         setDraft(null);
       });
     }
-    return h('main', { className: 'mx-auto max-w-6xl space-y-4' },
-      h('h1', { className: 'text-2xl font-bold' }, 'BMTime'),
+    return h(calendarOnly ? 'div' : 'main', { className: calendarOnly ? undefined : 'mx-auto max-w-6xl space-y-4' },
+      !calendarOnly && h('h1', { className: 'text-2xl font-bold' }, 'BMTime'),
       h('section', { className: panel },
         h('header', { className: 'flex flex-wrap items-center justify-between gap-3' },
           h('h2', { className: 'text-xl font-bold capitalize', style: { color: 'var(--foreground)' } },
@@ -437,9 +423,10 @@ export function createBMTime(api) {
             const date = month + '-' + String(number).padStart(2, '0');
             const daily = events.filter(item => item.date === date);
             const isSelected = date === selected;
-            return h('button', { key: date, type: 'button', className: 'text-left p-1 sm:p-2',
-              onClick: () => setSelected(date), 'aria-label': dayLabel(date) + ', ' + daily.length + ' evento(s)',
-              'aria-current': date === today ? 'date' : undefined, 'aria-pressed': isSelected,
+            return h(calendarOnly ? 'div' : 'button', { key: date, className: 'text-left p-1 sm:p-2',
+              ...(!calendarOnly && { type: 'button', onClick: () => setSelected(date), 'aria-pressed': isSelected }),
+              'aria-label': dayLabel(date) + ', ' + daily.length + ' evento(s)',
+              'aria-current': date === today ? 'date' : undefined,
               style: { minWidth: 0, minHeight: 'clamp(3rem, 8vw, 6rem)', alignContent: 'start', display: 'grid', gap: 4,
                 color: 'var(--foreground)', background: isSelected ? 'var(--accent)' : 'var(--card)',
                 boxShadow: isSelected ? 'inset 0 0 0 2px var(--primary)' : undefined } },
@@ -451,7 +438,7 @@ export function createBMTime(api) {
               daily.length > 2 && h('span', { className: 'text-xs', style: { color: 'var(--muted-foreground)' } },
                 '+' + (daily.length - 2)));
           }))),
-      h('section', { className: panel, 'aria-labelledby': 'bmtime-selected-day' },
+      !calendarOnly && h('section', { className: panel, 'aria-labelledby': 'bmtime-selected-day' },
         h('header', { className: 'flex flex-wrap items-center justify-between gap-2' },
           h('h2', { id: 'bmtime-selected-day', className: 'text-lg font-bold capitalize' }, dayLabel(selected)),
           leader && h('button', { type: 'button', className: field, style: themedButton,
@@ -467,7 +454,7 @@ export function createBMTime(api) {
             types.find(([key]) => key === item.type)?.[1]),
           item.details && h('p', { className: 'whitespace-pre-wrap break-words' }, item.details),
           Object.keys(item.assigned).length > 0 && h('p', { className: 'text-sm' }, 'Responsáveis · ' + Object.values(item.assigned).join(', '))))),
-      leader && draft && h('form', { onSubmit: submit, className: panel },
+      !calendarOnly && leader && draft && h('form', { onSubmit: submit, className: panel },
         h('h2', { className: 'font-bold' }, draft.id ? 'Editar evento' : 'Novo evento'),
         label('Título', input('text', draft.title, value => change('title', value), { required: true, maxLength: 120 })),
         label('Data', input('date', draft.date, value => change('date', value), { required: true })),
@@ -559,5 +546,5 @@ export function createBMTime(api) {
         result && h('p', { role: 'status' }, result)));
   }
 
-  return { Competition, PointTools, Calendar, WeeklyBoard, ProfileTotal, CompleteTraining, TeamCompetitionFilter, useAssignedFilter };
+  return { Competition, PointTools, Calendar, WeeklyBoard, ProfileTotal, CompleteTraining, TeamHours, useAssignedFilter };
 }
