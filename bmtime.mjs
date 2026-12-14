@@ -48,6 +48,25 @@ export function createBMTime(api) {
     return { roster, category: (uid, profile) => saved.get(uid) || original.get(uid) || profileCategories[profile?.competition] || '' };
   }
 
+  function useAssignedFilter(team, profiles) {
+    const [filter, setFilter] = useState('all');
+    const { roster, category } = useCompetitions(team, profiles);
+    const options = [['all', 'Todo mundo'], ['ftc', 'FTC'], ['frc', 'FRC'], ['both', 'FTC e FRC']];
+    const matching = (uid, profile) => filter === 'all' || category(uid, profile) === filter;
+    const matchesEvent = item => filter === 'all' ||
+      Object.keys(item.assigned ?? {}).some(uid => matching(uid));
+    const matchesTask = task => {
+      if (filter === 'all') return true;
+      const profile = task.assignee_id ? profiles?.find(person => person.id === task.assignee_id) :
+        profiles?.filter(person => person.name === task.assignee);
+      if (Array.isArray(profile)) return profile.length === 1 && matching(profile[0].account_uid, profile[0]);
+      return matching(profile?.account_uid ?? task.assignee_id, profile);
+    };
+    return { matchesEvent, matchesTask, control: team && h('div', { className: 'space-y-1' },
+      label('Mostrar responsáveis', choices(filter, setFilter, options, { disabled: !roster.value })),
+      alert(roster.error)) };
+  }
+
   function TeamCompetitionFilter({ team, profiles, members, failed }) {
     const [filter, setFilter] = useState('all');
     const { roster, category } = useCompetitions(team, profiles);
@@ -123,10 +142,13 @@ export function createBMTime(api) {
       () => ({ team, uid }), snapshot => snapshot);
     const reset = useLive(team, () => teamDoc(team, 'settings', 'point-reset'),
       snapshot => snapshot.get('cutoff')?.toMillis() ?? 0);
-    const total = (entries.value ?? []).reduce((sum, entry) => sum + (entry.leftAt ?
-      Math.max(0, entry.leftAt.toMillis() - Math.max(reset.value ?? 0, entry.enteredAt.toMillis())) : 0), 0);
-    return h('div', { className: panel }, h('h3', { className: 'font-bold' }, 'Horas acumuladas'),
-      h('p', null, entries.error || reset.error || (entries.value && reset.value !== undefined ? formatHours(total) : 'Calculando…')));
+    const sumHours = (cutoff = 0) => (entries.value ?? []).reduce((sum, entry) => sum + (entry.leftAt ?
+      Math.max(0, entry.leftAt.toMillis() - Math.max(cutoff, entry.enteredAt.toMillis())) : 0), 0);
+    return h('div', { className: panel }, h('h3', { className: 'font-bold' }, 'Horas trabalhadas'),
+      h('p', { className: 'font-bold' }, entries.error || (entries.value ? formatHours(sumHours()) : 'Calculando…')),
+      entries.value && reset.value > 0 && h('p', { className: 'text-sm text-muted-foreground' },
+        'Desde o último reset · ' + formatHours(sumHours(reset.value))));
+
   }
 
   function BulkPoint({ team, targets, entries, entriesFailed, rosterReady }) {
@@ -208,7 +230,7 @@ export function createBMTime(api) {
       reset.save(async () => {
         await write(teamDoc(team, 'settings', 'point-reset'), { cutoff: serverTimestamp() });
         setResetConfirm(0);
-        setResult('Total acumulado dos perfis reiniciado.');
+        setResult('Contador desde o último reset reiniciado.');
       });
     }
     return h('section', { className: panel },
@@ -242,8 +264,8 @@ export function createBMTime(api) {
       h('div', { className: 'border-t pt-3 space-y-2' },
         resetConfirm === 0 ? button('Resetar tempo', () => setResetConfirm(1), form.busy) :
         h('div', { role: 'group', 'aria-label': 'Confirmação do reset' },
-          h('p', null, resetConfirm === 1 ? 'Reiniciar o total exibido para a equipe? O histórico de ponto será preservado.' :
-            'Confirmação final. As horas acumuladas até agora deixarão de contar no perfil de todos.'),
+          h('p', null, resetConfirm === 1 ? 'Reiniciar o contador de horas da equipe? O total trabalhado será preservado.' :
+            'Confirmação final. O contador desde o último reset vai zerar para todos. O total trabalhado vai continuar no perfil.'),
           button(resetConfirm === 1 ? 'Continuar para confirmar' : 'Confirmar reset definitivo',
             resetConfirm === 1 ? () => setResetConfirm(2) : resetTotal, reset.busy),
           button('Cancelar reset', () => setResetConfirm(0), reset.busy))));
@@ -316,7 +338,7 @@ export function createBMTime(api) {
   const types = [['atividade', 'Atividade'], ['torneio', 'Torneio'], ['apresentacao', 'Apresentação'], ['outro', 'Outro']];
   const defaultColors = { atividade: '#2563eb', torneio: '#7c3aed', apresentacao: '#db2777', outro: '#475569' };
   const stages = [['todo', 'A Fazer', '#dc2626'], ['doing', 'Em Andamento', '#ca8a04'], ['done', 'Concluído', '#16a34a']];
-  function WeeklyBoard({ team, leader }) {
+  function WeeklyBoard({ team, leader, matchesEvent }) {
     const state = useLive(team, () => collection('teams', team, 'bmtime_events'), rows);
     const [today, setToday] = useState(() => formatDay(new Date()));
     const form = useSave();
@@ -330,7 +352,7 @@ export function createBMTime(api) {
     from.setDate(from.getDate() - (from.getDay() + 6) % 7);
     const to = new Date(from); to.setDate(to.getDate() + 6);
     const first = formatDay(from), last = formatDay(to);
-    const events = (state.value ?? []).filter(item => item.date >= first && item.date <= last)
+    const events = (state.value ?? []).filter(item => item.date >= first && item.date <= last && matchesEvent(item))
       .sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
     const localized = date => new Date(date + 'T12:00:00').toLocaleDateString('pt-BR');
     return h('section', { className: panel },
@@ -350,7 +372,7 @@ export function createBMTime(api) {
             update(teamDoc(team, 'bmtime_events', item.id), { status })), stages, { disabled: form.busy }))))))));
   }
 
-  function Calendar({ team, leader, members }) {
+  function Calendar({ team, leader, members, profiles }) {
     const today = formatDay(new Date());
     const [month, setMonth] = useState(() => today.slice(0, 7));
     const [selected, setSelected] = useState(() => today);
@@ -360,7 +382,8 @@ export function createBMTime(api) {
     const [year, number] = month.split('-').map(Number);
     const first = new Date(year, number - 1, 1);
     const days = new Date(year, number, 0).getDate();
-    const events = (state.value ?? []).filter(event => event.date.startsWith(month + '-'));
+    const { control, matchesEvent } = useAssignedFilter(team, profiles);
+    const events = (state.value ?? []).filter(event => event.date.startsWith(month + '-') && matchesEvent(event));
     const change = (key, value) => setDraft(current => ({ ...current, [key]: value }));
     const start = date => setDraft({ date, title: '', details: '', type: 'atividade', color: defaultColors.atividade, important: false, assigned: {} });
     function showMonth(value) {
@@ -399,7 +422,7 @@ export function createBMTime(api) {
             button('Hoje', () => showMonth(today.slice(0, 7))),
             h('button', { type: 'button', className: field, onClick: () => navigate(1), 'aria-label': 'Próximo mês' }, '›'),
             input('month', month, showMonth, { 'aria-label': 'Ir para mês' }))),
-        alert(state.error),
+        control, alert(state.error),
         h('div', { className: 'overflow-hidden rounded-xl border', style: {
           display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
           gap: 1, background: 'var(--border)', color: 'var(--foreground)'
@@ -536,5 +559,5 @@ export function createBMTime(api) {
         result && h('p', { role: 'status' }, result)));
   }
 
-  return { Competition, PointTools, Calendar, WeeklyBoard, ProfileTotal, CompleteTraining, TeamCompetitionFilter };
+  return { Competition, PointTools, Calendar, WeeklyBoard, ProfileTotal, CompleteTraining, TeamCompetitionFilter, useAssignedFilter };
 }
