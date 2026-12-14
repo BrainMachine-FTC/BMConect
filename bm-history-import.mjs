@@ -1,3 +1,5 @@
+import catalog from "./bm-history-catalog.mjs";
+
 const MB = 1024 * 1024;
 const LEGACY_IMAGE = /^storage:(robos|torneios)\/([a-z0-9_-]+\.(?:jpe?g|png|webp|avif|gif))$/i;
 const IMAGE = /\.(?:jpe?g|png|webp|avif|gif)$/i;
@@ -151,24 +153,39 @@ async function mediaKey(ref) {
 export async function importHistory({team, items, files, tryOld = false, deps, progress = () => {}}) {
   await deps.authorize(team);
   const result = {created: 0, existing: 0, photos: 0, pending: [], failed: []};
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    progress(i + 1, items.length, item.name);
-    const ref = deps.ref(team, item.collection, item.id);
+  const registered = [];
+  for (let offset = 0; offset < items.length; offset += 100) {
+    const chunk = items.slice(offset, offset + 100);
+    progress(offset, items.length, chunk[0].name, 'cadastros');
+    const planned = chunk.map(item => ({item, ref: deps.ref(team, item.collection, item.id)}));
     try {
-      await deps.authorize(team);
-      const created = await deps.transaction(async tx => {
-        const current = await tx.get(ref);
-        if (current.exists()) return false;
-        tx.set(ref, item.data);
-        return true;
+      const saved = await deps.transaction(async tx => {
+        const snapshots = await Promise.all(planned.map(({ref}) => tx.get(ref)));
+        let count = 0;
+        planned.forEach(({item, ref}, i) => {
+          if (snapshots[i].exists()) return;
+          tx.set(ref, item.data);
+          count++;
+        });
+        return {
+          count,
+          current: snapshots.map((snap, i) => snap.exists() ? snap.data() : planned[i].item.data)
+        };
       });
-      result[created ? 'created' : 'existing']++;
+      result.created += saved.count;
+      result.existing += chunk.length - saved.count;
+      registered.push(...planned.map((entry, i) => ({...entry, current: saved.current[i]})));
+    } catch (error) {
+      result.failed.push(...chunk.map(item => ({name: item.name, error: error.message})));
+      break;
+    }
+  }
+  for (const [i, {item, ref, current}] of registered.entries()) {
+    progress(i + 1, registered.length, item.name, 'fotos');
+    try {
       for (const image of item.images) {
         try {
           const id = await mediaKey(image.ref);
-          const current = (await deps.read(ref)).data();
-          if (!current) throw Error('Cadastro removido durante a importação.');
           const existing = item.source === 'robos' ? [current.photo_url] : current.photo_urls || [];
           if (existing.some(url => url && url.includes('/' + id + '.')) || item.source === 'robos' && current.photo_url) continue;
           const file = await fileFor(item, image, files, tryOld, deps);
@@ -204,9 +221,10 @@ export async function importHistory({team, items, files, tryOld = false, deps, p
 
 export function createHistorySettings({react, Dialog, Trigger, Content, Header, Title, Description, Button, icon, deps}) {
   const h = react.createElement;
+  const builtIn = {items: parseHistory(catalog), files: new Map()};
   return function HistorySettings({team, mobile = false, refresh}) {
     const [open, setOpen] = react.useState(false);
-    const [archive, setArchive] = react.useState(null);
+    const [archive, setArchive] = react.useState(builtIn);
     const [extras, setExtras] = react.useState(new Map());
     const [tryOld, setTryOld] = react.useState(false);
     const [busy, setBusy] = react.useState(false);
@@ -234,7 +252,6 @@ export function createHistorySettings({react, Dialog, Trigger, Content, Header, 
       setMessage('');
       try {
         if (!photosOnly) {
-          setArchive(null);
           setArchive(await openHistory(selections[0]));
         } else {
           const next = new Map();
@@ -254,11 +271,11 @@ export function createHistorySettings({react, Dialog, Trigger, Content, Header, 
       setResult(null);
       try {
         const summary = await importHistory({
-          team, items: archive.items, files, tryOld, deps,
-          progress: (current, total, name) => setMessage(current + '/' + total + ' · ' + name)
+          team, items: archive.items, files, tryOld: archive !== builtIn && tryOld, deps,
+          progress: (current, total, name, phase) => setMessage((phase === 'cadastros' ? 'Gravando os cadastros' : 'Conferindo as fotos') + ' · ' + current + '/' + total + ' · ' + name)
         });
         setResult(summary);
-        setMessage('Importação concluída.');
+        setMessage(summary.failed.length ? 'O Firebase não confirmou a gravação de todos os cadastros. Veja o erro abaixo.' : 'Cadastros confirmados pelo Firebase.');
         await refresh?.();
       } catch (error) { setMessage(error.message || 'Não foi possível importar.'); }
       finally { running.current = false; setBusy(false); }
@@ -270,18 +287,25 @@ export function createHistorySettings({react, Dialog, Trigger, Content, Header, 
 
     return h(Dialog, {open, onOpenChange: value => { if (!running.current) setOpen(value); }},
       h(Trigger, {asChild: true}, h('button', {type: 'button', className: mobile ? 'inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm' : 'dock-link',
-        title: 'Configurações', 'aria-label': 'Configurações · Importar histórico'},
+        title: 'Configurações', 'aria-label': 'Configurações · Importar antigo'},
         h('span', {className: 'dock-icon'}, h(icon, {size: 19, 'aria-hidden': 'true'})),
         h('span', {className: mobile ? undefined : 'dock-label'}, 'Configurações'))),
       h(Content, {className: 'max-h-[90dvh] overflow-y-auto sm:max-w-2xl'},
-        h(Header, null, h(Title, null, 'Importar histórico'), h(Description, null,
-          'Adicione robôs e torneios à equipe ' + team.name + '. Cadastros com o mesmo identificador mantêm os textos que já foram salvos.')),
-        input('Pacote do BrainConnect', '.zip,.json,application/zip,application/json', false, false),
+        h(Header, null, h(Title, null, 'Importar antigo'), h(Description, null,
+          'O histórico da BrainMachine já está pronto. Confira a equipe ' + team.name + ' e confirme a importação. Cadastros existentes mantêm seus textos.')),
+        h('details', {className: 'rounded-lg border border-border p-3'},
+          h('summary', {className: 'cursor-pointer text-sm'}, 'Usar outro pacote (opcional)'),
+          input('Pacote do BrainConnect', '.zip,.json,application/zip,application/json', false, false),
+          h(Button, {type: 'button', variant: 'outline', disabled: busy || archive === builtIn,
+            onClick: () => {setArchive(builtIn);setResult(null);setMessage('Histórico da BrainMachine selecionado.');}},
+            'Voltar ao histórico da BrainMachine')),
         input('Fotos do armazenamento antigo (opcional)', '.zip,image/jpeg,image/png,image/webp,image/avif,image/gif', true, true),
         h('p', {className: 'text-sm text-muted-foreground'},
           'Escolha as imagens originais ou um ZIP de fotos. O nome original permite associar cada foto ao cadastro correto.'),
-        h('label', {className: 'flex items-start gap-2 text-sm'}, h('input', {type: 'checkbox', checked: tryOld,
+        archive !== builtIn && h('label', {className: 'flex items-start gap-2 text-sm'}, h('input', {type: 'checkbox', checked: tryOld,
           disabled: busy, onChange: event => setTryOld(event.target.checked)}), 'Tentar localizar fotos no armazenamento antigo da conta'),
+        archive === builtIn && h('p', {className: 'text-sm text-muted-foreground'},
+          'As referências das fotos são do Supabase antigo. Os cadastros e vídeos podem ser gravados agora. Fotos sem o arquivo original ficam pendentes.'),
         archive && h('section', {className: 'space-y-2 rounded-xl border border-border p-3', 'aria-label': 'Prévia da importação'},
           h('p', {className: 'text-sm font-semibold'},
             archive.items.filter(item => item.source === 'robos').length + ' robôs · ' +
@@ -302,6 +326,6 @@ export function createHistorySettings({react, Dialog, Trigger, Content, Header, 
           result.failed.length > 0 && h('ul', {className: 'list-disc pl-5 text-sm'}, ...result.failed.map((item, i) =>
             h('li', {key: i}, item.name + ' · ' + item.error)))),
         h(Button, {type: 'button', disabled: busy || !archive, onClick: () => void execute()},
-          busy ? 'Processando…' : 'Importar para ' + team.name)));
+          busy ? 'Processando…' : 'Importar antigo para ' + team.name)));
   };
 }

@@ -134,7 +134,6 @@ function BMLeaderHistory({team,mobile=false}) {
         }
       },
       ref:(team,collection,id)=>Sy(Ob(team,collection),id),
-      read:K3,
       transaction:fn=>G3(lb,fn),
       archivePhoto:u9,
       async stage(team,folder,file,id) {
