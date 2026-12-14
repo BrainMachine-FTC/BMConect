@@ -432,7 +432,7 @@ export function createBMTime(api) {
             if (window.confirm('Excluir este evento?')) form.save(async () => { await remove(ref(draft.id)); setDraft(null); });
           }, form.busy))));
   }
-  function CompleteTraining({ members, courses, catalogError, saveChunk, refresh }) {
+  function CompleteTraining({ members, courses, catalogError, saveChunk, refresh, teamStatus, statusError }) {
     const form = useSave();
     const [people, setPeople] = useState([]);
     const [items, setItems] = useState([]);
@@ -453,6 +453,12 @@ export function createBMTime(api) {
               set(current => event.target.checked ? [...current, id] : current.filter(other => other !== id))
           }), titleOf(item));
         })));
+    }
+    function courseLabel(item) {
+      const count = teamStatus?.get(item.key) ?? 0;
+      const done = !!members?.length && count === members.length;
+      return h('span', { style: done ? { color: 'light-dark(#166534, #86efac)', fontWeight: 700 } : undefined },
+        item.title, done && ' · ✓ Todos concluíram');
     }
     function submit(event) {
       event.preventDefault();
@@ -480,13 +486,13 @@ export function createBMTime(api) {
       });
     }
     return h('details', { className: panel }, h('summary', { className: 'font-bold cursor-pointer' }, 'Concluir treinamentos em lote'),
-      alert(catalogError || form.error),
+      alert(catalogError || form.error || (statusError && 'Não foi possível calcular o progresso da equipe.')),
       (!members || !courses) && !catalogError && h('p', { role: 'status' }, 'Carregando membros e treinamentos…'),
       h('form', { onSubmit: submit, className: 'space-y-3' },
         h('div', { className: 'grid gap-4 md:grid-cols-2' },
           picker('Membros', members ?? [], people, setPeople, item => item.uid, item => item.name),
           h('div', { className: 'space-y-2' }, label('Buscar treinamento', input('search', filter, setFilter)),
-            picker('Treinamentos', matching, items, setItems, item => item.key, item => item.title, courses ?? []))),
+            picker('Treinamentos', matching, items, setItems, item => item.key, courseLabel, courses ?? []))),
         h('p', { role: 'status' }, selectedMembers.length + ' membro(s) · ' + selectedCourses.length + ' treinamento(s)'),
         h('button', { className: field, disabled: form.busy || !selectedMembers.length || !selectedCourses.length },
           form.busy ? 'Registrando…' : 'Marcar como concluídos'),
