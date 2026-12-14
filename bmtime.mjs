@@ -38,18 +38,54 @@ export function createBMTime(api) {
   }
   const rows = snapshot => snapshot.docs.map(item => ({ ...item.data(), id: item.id }));
 
-  function Competition({ uid, team }) {
+  const competitionLabels = { ftc: 'FTC', frc: 'FRC', both: 'FTC e FRC', '': 'Sem modalidade' };
+  const profileCategories = { FTC: 'ftc', FRC: 'frc', 'FTC e FRC': 'both' };
+  function useCompetitions(team, profiles) {
+    const roster = useLive(team, () => collection('teams', team, 'competition_roster'), rows);
+    const saved = new Map((roster.value ?? []).map(item => [item.id, item.category]));
+    const original = new Map((profiles ?? []).filter(profile => profile.account_uid)
+      .map(profile => [profile.account_uid, profileCategories[profile.competition] ?? '']));
+    return { roster, category: (uid, profile) => saved.get(uid) || original.get(uid) || profileCategories[profile?.competition] || '' };
+  }
+
+  function TeamCompetitionFilter({ team, profiles, members, failed }) {
+    const [filter, setFilter] = useState('all');
+    const { roster, category } = useCompetitions(team, profiles);
+    const linked = new Set((profiles ?? []).map(profile => profile.account_uid).filter(Boolean));
+    const people = [...(profiles ?? []), ...(members ?? []).filter(member => !linked.has(member.uid))];
+    const show = people.map(person => ({
+      key: person.account_uid || person.uid || person.id,
+      name: person.name,
+      competition: category(person.account_uid || person.uid, person)
+    })).filter(person => filter === 'all' || person.competition === filter)
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    return h('section', { className: panel + ' mt-6' },
+      h('h2', { className: 'font-bold' }, 'Membros por modalidade'),
+      label('Modalidade', choices(filter, setFilter, [['all', 'Todos'], ...Object.entries(competitionLabels)],
+        { disabled: !roster.value || !profiles || !members })),
+      alert(roster.error || (failed && 'Não foi possível carregar os membros.')),
+      !roster.value || !profiles || !members ? (!roster.error && !failed && h('p', { role: 'status' }, 'Carregando membros…')) :
+        h(react.Fragment, null,
+          h('p', { role: 'status' }, show.length + ' integrante(s)'),
+          show.length ? h('ul', { className: 'max-h-64 overflow-auto divide-y' },
+            show.map(person => h('li', { key: person.key, className: 'flex flex-wrap justify-between gap-2 py-2' },
+              h('span', null, person.name), h('span', { className: 'text-sm text-muted-foreground' }, competitionLabels[person.competition]))))
+            : h('p', null, 'Nenhum integrante nesta modalidade.')));
+  }
+
+  function Competition({ uid, team, profiles }) {
     const ref = () => teamDoc(team, 'competition_roster', uid);
     const state = useLive(team && team + '/' + uid, ref, snapshot => snapshot.get('category') || '');
     const form = useSave();
+    const original = profileCategories[profiles?.find(profile => profile.account_uid === uid)?.competition] ?? '';
     return h('div', { className: 'grid gap-2' },
-      label('Modalidade', choices(state.value ?? '', value => form.save(() => write(ref(), { category: value })),
+      label('Modalidade', choices(state.value || original, value => form.save(() => write(ref(), { category: value })),
         competitionOptions, { disabled: state.value === undefined || form.busy })),
       alert(state.error || form.error));
   }
-  function Summary({ team, entries, members, uid, name }) {
+  function Summary({ team, entries, members, uid, name, profiles }) {
     const [month, setMonth] = useState(() => formatDay(new Date()).slice(0, 7));
-    const roster = useLive(team, () => collection('teams', team, 'competition_roster'), rows);
+    const { roster, category } = useCompetitions(team, profiles);
     const totals = new Map();
     if (month) {
       const [year, number] = month.split('-').map(Number);
@@ -62,20 +98,21 @@ export function createBMTime(api) {
       }
     }
     const names = new Map([[uid, name], ...members.map(member => [member.uid, member.name])]);
-    const categories = new Map((roster.value ?? []).map(item => [item.id, item.category]));
     const order = [...totals].sort((a, b) => b[1] - a[1]);
     const maximum = order[0]?.[1] || 1;
     return h('section', { className: panel },
       h('h2', { className: 'font-bold' }, 'Gráficos de ponto'),
       label('Mês', input('month', month, setMonth)), alert(roster.error),
-      h('div', { className: 'grid gap-4 lg:grid-cols-3' },
-        [['geral', 'Geral'], ['ftc', 'FTC'], ['frc', 'FRC']].map(([group, heading]) => {
-          const shown = order.filter(([id]) => group === 'geral' || [group, 'both'].includes(categories.get(id)));
+      h('div', { style: { display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 15rem), 1fr))' } },
+        [['geral', 'Geral'], ['ftc', 'FTC'], ['frc', 'FRC'], ['both', 'FTC e FRC']].map(([group, heading]) => {
+          const shown = order.filter(([id]) => group === 'geral' || group === category(id));
           return h('section', { key: group, className: 'rounded-lg border p-3 space-y-2' },
             h('h3', { className: 'font-bold' }, heading),
             group !== 'geral' && !roster.value ? h('p', null, roster.error ? 'Modalidades indisponíveis.' : 'Carregando modalidades…') :
             shown.length ? shown.map(([id, elapsed]) => h('div', { key: id, className: 'text-sm' },
-              h('div', { className: 'flex justify-between gap-2' }, names.get(id) ?? 'Conta ' + id.slice(0, 8), formatHours(elapsed)),
+              h('div', { className: 'flex justify-between gap-2' },
+                h('span', null, names.get(id) ?? 'Conta ' + id.slice(0, 8)),
+                h('span', { style: { whiteSpace: 'nowrap' } }, formatHours(elapsed))),
               h('div', { 'aria-hidden': true, className: 'h-2 rounded bg-primary', style: { width: (100 * elapsed / maximum) + '%' } })))
               : h('p', null, 'Sem horas registradas neste mês.'));
         })));
@@ -212,7 +249,7 @@ export function createBMTime(api) {
           button('Cancelar reset', () => setResetConfirm(0), reset.busy))));
   }
 
-  function PointTools({ team, uid, name, leader, entries, entriesFailed, members, rosterReady }) {
+  function PointTools({ team, uid, name, leader, entries, entriesFailed, members, rosterReady, profiles }) {
     const settingRef = teamDoc(team, 'settings', 'point-manual');
     const setting = useLive(team, () => settingRef, snapshot => snapshot.get('enabled') === true);
     const form = useSave();
@@ -273,7 +310,7 @@ export function createBMTime(api) {
               button('Cancelar', () => setDraft(null), form.busy))))
           : h('p', null, setting.value === false ? 'Ajustes manuais desativados pela liderança.' : 'Consultando a permissão de ajustes…')),
       leader && h(BulkPoint, { team, targets, entries, entriesFailed, rosterReady }),
-      leader && h(Summary, { team, entries, members, uid, name }));
+      leader && h(Summary, { team, entries, members, uid, name, profiles }));
   }
 
   const types = [['atividade', 'Atividade'], ['torneio', 'Torneio'], ['apresentacao', 'Apresentação'], ['outro', 'Outro']];
@@ -499,5 +536,5 @@ export function createBMTime(api) {
         result && h('p', { role: 'status' }, result)));
   }
 
-  return { Competition, PointTools, Calendar, WeeklyBoard, ProfileTotal, CompleteTraining };
+  return { Competition, PointTools, Calendar, WeeklyBoard, ProfileTotal, CompleteTraining, TeamCompetitionFilter };
 }
