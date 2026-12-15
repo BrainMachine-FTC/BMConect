@@ -365,6 +365,7 @@ export function createBMTime(api) {
   function WeeklyBoard({ team, leader, matchesEvent }) {
     const state = useLive(team, () => collection('teams', team, 'bmtime_events'), rows);
     const [today, setToday] = useState(() => formatDay(new Date()));
+    const [period, setPeriod] = useState('week');
     const form = useSave();
     useEffect(() => {
       const refresh = () => setToday(formatDay(new Date()));
@@ -376,14 +377,16 @@ export function createBMTime(api) {
     from.setDate(from.getDate() - (from.getDay() + 6) % 7);
     const to = new Date(from); to.setDate(to.getDate() + 6);
     const first = formatDay(from), last = formatDay(to);
-    const events = (state.value ?? []).filter(item => item.date >= first && item.date <= last && matchesEvent(item))
+    const events = (state.value ?? []).filter(item => (period === 'all' || item.date >= first && item.date <= last) && matchesEvent(item))
       .sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
     const localized = date => new Date(date + 'T12:00:00').toLocaleDateString('pt-BR');
     return h('section', { className: panel },
-      h('h2', { className: 'font-bold' }, 'BMTime · Semana atual'),
-      h('p', null, localized(first) + ' a ' + localized(last)),
+      h('h2', { className: 'font-bold' }, 'Eventos do BMTime'),
+      label('Período', choices(period, setPeriod, [['week', 'Semana atual'], ['all', 'Todos os eventos']])),
+      period === 'week' && h('p', null, localized(first) + ' a ' + localized(last)),
       alert(state.error || form.error),
       !state.value && !state.error && h('p', null, 'Carregando eventos…'),
+      state.value && !events.length && h('p', { role: 'status' }, 'Nenhum evento neste período para o filtro selecionado.'),
       state.value && h('div', { className: 'grid gap-3 md:grid-cols-3' }, stages.map(([key, title, color]) =>
         h('section', { key, className: 'rounded border p-3 space-y-2', style: { borderTop: '4px solid ' + color } },
           h('h3', { className: 'font-bold' }, title),
